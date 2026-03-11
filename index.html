@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Mahfuj Hack</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js/src/toastify.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body { background: #f0f2f5; font-family: 'Plus Jakarta Sans', sans-serif; }
+        .admin-card { background: white; border-radius: 20px; border: 1px solid #e2e8f0; }
+        .user-card { transition: 0.2s; border: 1px solid rgba(0,0,0,0.05); }
+        .product-img-admin { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: #f1f5f9; border: 1px solid #e2e8f0; }
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .cat-item { display: inline-flex; align-items: center; gap: 8px; background: #eff6ff; color: #2563eb; padding: 4px 12px; border-radius: 99px; font-size: 10px; font-weight: bold; border: 1px solid #dbeafe; }
+        .slide-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 15px; padding: 12px; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto space-y-6">
+        <div class="flex justify-between items-center">
+            <h1 class="text-3xl font-black text-slate-800">Admin <span class="text-blue-600">Pro</span></h1>
+            <button onclick="clearOldData()" class="bg-red-50 text-red-600 px-4 py-2 rounded-xl text-xs font-bold border border-red-100">ক্লিন হিস্ট্রি</button>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-6">
+            <div class="admin-card p-6 shadow-sm">
+                <h2 class="font-bold text-slate-700 mb-4 text-xs uppercase">ইউজার নোটিশ</h2>
+                <div class="flex gap-2">
+                    <input type="text" id="adminNoticeInput" placeholder="নোটিশ..." class="flex-1 bg-slate-50 p-3 rounded-xl outline-none">
+                    <button onclick="updateNotice()" class="bg-blue-600 text-white px-6 rounded-xl font-bold text-xs">Update</button>
+                </div>
+            </div>
+            <div class="admin-card p-6 shadow-sm">
+                <h2 class="font-bold text-slate-700 mb-4 text-xs uppercase">সাপোর্ট লিংক</h2>
+                <div class="flex gap-2">
+                    <input type="text" id="adminSupportInput" placeholder="লিংক..." class="flex-1 bg-slate-50 p-3 rounded-xl outline-none">
+                    <button onclick="updateSupport()" class="bg-indigo-600 text-white px-6 rounded-xl font-bold text-xs">Save</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid lg:grid-cols-3 gap-6">
+            <div class="admin-card p-6 shadow-sm">
+                <h2 class="font-bold text-slate-700 mb-6 text-sm uppercase">ইনভেন্টরি</h2>
+                <div class="space-y-4">
+                    <input type="text" id="catName" placeholder="ক্যাটাগরি নাম" class="w-full bg-slate-50 p-3 rounded-xl outline-none">
+                    <button onclick="addCategory()" class="w-full bg-blue-600 text-white py-3 rounded-xl font-bold text-sm">Add Category</button>
+                    <div id="category-tags" class="flex flex-wrap gap-2 py-2"></div>
+                    <hr class="my-4">
+                    <select id="pCat" class="w-full bg-slate-50 p-3 rounded-xl mb-2 text-sm"></select>
+                    <input type="text" id="pName" placeholder="প্রোডাক্ট নাম" class="w-full bg-slate-50 p-3 rounded-xl mb-2 text-sm">
+                    <input type="text" id="pImage" placeholder="ইমেজ URL" class="w-full bg-slate-50 p-3 rounded-xl mb-2 text-sm">
+                    <input type="number" id="pPrice" placeholder="দাম" class="w-full bg-slate-50 p-3 rounded-xl mb-2 text-sm">
+                    <button onclick="addProduct()" class="w-full bg-slate-800 text-white py-3 rounded-xl font-bold text-sm">সেভ প্রোডাক্ট</button>
+                </div>
+                <div class="mt-8">
+                    <h3 class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4">প্রোডাক্ট লিস্ট (ডিলিট)</h3>
+                    <div id="delete-list" class="space-y-2 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar"></div>
+                </div>
+            </div>
+
+            <div class="admin-card p-6 shadow-sm">
+                <h2 class="font-bold text-slate-700 mb-6 text-sm uppercase">স্লাইডার সেটিংস</h2>
+                <div id="slider-manager" class="space-y-4 max-h-[700px] overflow-y-auto pr-2 custom-scrollbar"></div>
+            </div>
+
+            <div class="admin-card p-6 shadow-sm">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="font-bold text-slate-700 text-sm uppercase">ইউজার কন্ট্রোল</h2>
+                    <input type="text" id="userSearch" onkeyup="filterUsers()" placeholder="ইমেইল সার্চ..." class="bg-slate-50 p-2 rounded-xl outline-none text-xs w-28">
+                </div>
+                <div id="user-list" class="space-y-4 overflow-y-auto max-h-[700px] pr-2 custom-scrollbar"></div>
+            </div>
+        </div>
+
+        <div class="grid lg:grid-cols-2 gap-6">
+            <div class="admin-card p-6 shadow-sm border-l-4 border-l-green-500">
+                <h2 class="font-bold text-slate-700 mb-4">ডিপোজিট রিকোয়েস্ট</h2>
+                <div id="deposit-list" class="space-y-3"></div>
+            </div>
+            <div class="admin-card p-6 shadow-sm border-l-4 border-l-indigo-500">
+                <h2 class="font-bold text-slate-700 mb-4">পেন্ডিং অর্ডার</h2>
+                <div id="admin-orders" class="space-y-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/toastify-js"></script>
+    <script>
+        // --- Updated Firebase Config from google-services.json ---
+        const firebaseConfig = { 
+            apiKey: "AIzaSyDs3yrS8atClFj07l7szUWihmmMnq8cpiA", 
+            authDomain: "mahfujhackseller.firebaseapp.com", 
+            databaseURL: "https://mahfujhackseller-default-rtdb.firebaseio.com", 
+            projectId: "mahfujhackseller", 
+            storageBucket: "mahfujhackseller.firebasestorage.app" 
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        function showMsg(m, err=false) { 
+            Toastify({ text: m, duration: 3000, gravity: "top", position: "right", style: { background: err ? "#ef4444" : "#22c55e", borderRadius: "12px" } }).showToast(); 
+        }
+
+        // --- Settings Functions ---
+        function updateNotice(){ db.ref('settings/notice').set(document.getElementById('adminNoticeInput').value).then(()=>showMsg("নোটিশ আপডেট হয়েছে!")); }
+        function updateSupport(){ db.ref('settings/support').set(document.getElementById('adminSupportInput').value).then(()=>showMsg("সাপোর্ট লিংক সেভ হয়েছে!")); }
+
+        // --- Slider Logic ---
+        function initSliderManager() {
+            let h = '';
+            for(let i=1; i<=5; i++) {
+                h += `<div class="slide-box space-y-2">
+                    <p class="text-[10px] font-black text-blue-600 uppercase">Slide ${i}</p>
+                    <input type="text" id="s-img-${i}" placeholder="Image URL" class="w-full bg-white p-2 rounded-lg text-[11px] outline-none border">
+                    <input type="text" id="s-link-${i}" placeholder="Open Link" class="w-full bg-white p-2 rounded-lg text-[11px] outline-none border">
+                    <button onclick="saveSlide(${i})" class="w-full bg-blue-50 text-blue-600 py-1.5 rounded-lg font-bold text-[10px] border border-blue-100">Save Slide ${i}</button>
+                </div>`;
+            }
+            document.getElementById('slider-manager').innerHTML = h;
+            db.ref('settings/slider').once('value', s => {
+                const data = s.val(); if(!data) return;
+                for(let i=1; i<=5; i++) {
+                    if(data['slide'+i]) {
+                        document.getElementById(`s-img-${i}`).value = data['slide'+i].img || '';
+                        document.getElementById(`s-link-${i}`).value = data['slide'+i].link || '';
+                    }
+                }
+            });
+        }
+        function saveSlide(id) {
+            const img = document.getElementById(`s-img-${id}`).value;
+            const link = document.getElementById(`s-link-${id}`).value;
+            if(!img) return showMsg("ইমেজ লিঙ্ক দিন!", true);
+            db.ref(`settings/slider/slide${id}`).set({ img, link: link || '#' }).then(() => showMsg(`স্লাইড ${id} সেভ হয়েছে!`));
+        }
+
+        // --- User Management ---
+        db.ref('users').on('value', snap => {
+            let h = ''; const data = snap.val();
+            for(let id in data) {
+                const u = data[id];
+                h += `<div class="user-card p-4 rounded-[20px] bg-slate-50 space-y-3 user-item" data-email="${(u.email || '').toLowerCase()}">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-xs font-black text-slate-800">${u.name || 'No Name'}</p>
+                            <p class="text-[9px] text-zinc-500 font-medium">${u.email || 'No Email'}</p>
+                            <p class="text-[10px] text-blue-600 font-bold">${u.phone || 'No Number'}</p>
+                        </div>
+                        <div class="flex gap-1">
+                            <button onclick="changeBal('${id}', 'add')" class="p-2 bg-green-100 text-green-600 rounded-lg"><i class="fas fa-plus text-[10px]"></i></button>
+                            <button onclick="changeBal('${id}', 'sub')" class="p-2 bg-orange-100 text-orange-600 rounded-lg"><i class="fas fa-minus text-[10px]"></i></button>
+                            <button onclick="deleteUser('${id}')" class="p-2 bg-red-100 text-red-500 rounded-lg"><i class="fas fa-trash text-[10px]"></i></button>
+                        </div>
+                    </div>
+                    <div class="bg-white border p-2 rounded-xl flex justify-between items-center">
+                        <span class="text-[8px] text-slate-400">Pass: ${u.password || 'N/A'}</span>
+                        <span class="text-xs font-bold text-green-600">৳${u.balance || 0}</span>
+                    </div>
+                    <button onclick="editPass('${id}')" class="w-full py-2 bg-slate-200 text-slate-600 rounded-xl text-[10px] font-bold">Change Password</button>
+                </div>`;
+            }
+            document.getElementById('user-list').innerHTML = h || "<p class='text-center py-10'>No Users Found</p>";
+        });
+
+        function changeBal(id, type) {
+            const amt = prompt(type === 'add' ? "কত টাকা যোগ করবেন?" : "কত টাকা কাটবেন?");
+            if(!amt || isNaN(amt)) return;
+            db.ref('users/'+id+'/balance').once('value', s => {
+                let current = s.val() || 0;
+                let final = type === 'add' ? (current + Number(amt)) : (current - Number(amt));
+                db.ref('users/'+id).update({ balance: final }).then(() => showMsg("ব্যালেন্স আপডেট সফল!"));
+            });
+        }
+        function editPass(id) { const p = prompt("নতুন পাসওয়ার্ড:"); if(p) db.ref('users/'+id).update({ password: p }).then(()=>showMsg("পাসওয়ার্ড পরিবর্তন হয়েছে!")); }
+        function deleteUser(id) { if(confirm("ইউজারটি ডিলিট করবেন?")) db.ref('users/'+id).remove().then(()=>showMsg("ইউজার ডিলিট হয়েছে!", true)); }
+        function filterUsers() { const v = document.getElementById('userSearch').value.toLowerCase(); Array.from(document.getElementsByClassName('user-item')).forEach(i => i.style.display = i.getAttribute('data-email').includes(v) ? 'block' : 'none'); }
+
+        // --- Inventory Management ---
+        function addCategory() { 
+            const name = document.getElementById('catName').value;
+            if(name) db.ref('categories').push({ name }).then(() => { showMsg("ক্যাটাগরি যোগ হয়েছে!"); document.getElementById('catName').value = ""; }); 
+        }
+        function deleteCategory(id) { if(confirm("এই ক্যাটাগরি ডিলিট করবেন?")) db.ref('categories/' + id).remove().then(() => showMsg("ক্যাটাগরি ডিলিট হয়েছে!", true)); }
+        db.ref('categories').on('value', snap => {
+            let sH = '', tH = '';
+            for(let id in snap.val()){
+                const cat = snap.val()[id];
+                sH += `<option value="${id}">${cat.name}</option>`;
+                tH += `<div class="cat-item">${cat.name} <i onclick="deleteCategory('${id}')" class="fas fa-times-circle cursor-pointer text-blue-300 hover:text-red-500"></i></div>`;
+            }
+            document.getElementById('pCat').innerHTML = sH;
+            document.getElementById('category-tags').innerHTML = tH;
+        });
+        function addProduct() {
+            const c = document.getElementById('pCat').value, n = document.getElementById('pName').value, i = document.getElementById('pImage').value, p = document.getElementById('pPrice').value;
+            if(n && p) db.ref('products').push({ category: c, name: n, image: i, price: Number(p) }).then(() => { showMsg("প্রোডাক্ট সেভ হয়েছে!"); document.getElementById('pName').value = ""; document.getElementById('pImage').value = ""; document.getElementById('pPrice').value = ""; });
+        }
+        db.ref('products').on('value', snap => {
+            let h = '';
+            snap.forEach(child => {
+                const item = child.val();
+                h += `<div class="flex justify-between items-center p-2 bg-slate-50 rounded-xl mb-2 border border-slate-100">
+                    <div class="flex items-center gap-3"><img src="${item.image || 'https://via.placeholder.com/50'}" class="product-img-admin"><div><p class="text-[11px] font-bold text-slate-700">${item.name}</p><p class="text-[9px] text-blue-500 font-bold">৳ ${item.price}</p></div></div>
+                    <button onclick="deleteProd('${child.key}')" class="text-red-400 p-2 hover:bg-red-50 rounded-lg"><i class="fas fa-trash-alt text-xs"></i></button>
+                </div>`;
+            });
+            document.getElementById('delete-list').innerHTML = h || "<p class='text-center py-4 text-xs'>No Products</p>";
+        });
+        function deleteProd(key) { if(confirm("প্রোডাক্টটি ডিলিট করবেন?")) db.ref('products/'+key).remove().then(() => showMsg("প্রোডাক্ট ডিলিট হয়েছে!")); }
+
+        // --- Deposit Approval ---
+        db.ref('deposit_requests').on('value', snap => {
+            let h = ''; for(let id in snap.val()) {
+                const d = snap.val()[id]; if(d.status === 'Pending') h += `<div class="p-3 bg-green-50 rounded-xl flex justify-between items-center text-[10px]"><div><b>${d.email}</b><br>৳${d.amount} (Trx: ${d.info})</div><div class="flex gap-1"><button onclick="approveDep('${id}','${d.uid}',${d.amount})" class="bg-green-600 text-white px-3 py-1 rounded-lg">Approve</button><button onclick="db.ref('deposit_requests/'+'${id}').remove()" class="bg-red-500 text-white px-2 rounded-lg"><i class="fas fa-times"></i></button></div></div>`;
+            }
+            document.getElementById('deposit-list').innerHTML = h || "No requests";
+        });
+        function approveDep(rid, uid, amt) { db.ref('users/'+uid+'/balance').once('value', s => { db.ref('users/'+uid).update({ balance: (s.val() || 0) + Number(amt) }).then(() => { db.ref('deposit_requests/'+rid).remove().then(() => showMsg("পেমেন্ট অ্যাপ্রুভ হয়েছে!")); }); }); }
+        
+        // --- Order Approval ---
+        db.ref('orders').on('value', snap => {
+            let h = ''; for(let id in snap.val()) {
+                const o = snap.val()[id]; if(o.status === 'Pending') h += `<div class="p-3 border rounded-xl space-y-2 text-xs"><b>${o.productName}</b> - ৳${o.price}<br>${o.email}<div class="flex gap-1"><input id="k-${id}" placeholder="Enter Key/Code" class="flex-1 bg-slate-50 p-1 rounded-lg border text-[10px] outline-none"><button onclick="deliver('${id}')" class="bg-indigo-600 text-white px-3 py-1 rounded-lg">Deliver</button></div></div>`;
+            }
+            document.getElementById('admin-orders').innerHTML = h || "No orders";
+        });
+        function deliver(id) { const k = document.getElementById('k-'+id).value; if(k) db.ref('orders/'+id).update({ status: 'Success', deliveredKey: k }).then(()=>showMsg("অর্ডার ডেলিভারি সফল!")); else showMsg("কি (Key) দিন!", true); }
+        
+        // --- History Cleaner ---
+        function clearOldData() { db.ref('orders').once('value', snap => { snap.forEach(c => { if(c.val().status === 'Success') db.ref('orders/'+c.key).remove(); }); showMsg("হিস্ট্রি ক্লিন হয়েছে!"); }); }
+
+        initSliderManager();
+    </script>
+</body>
+</html>
